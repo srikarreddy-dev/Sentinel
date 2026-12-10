@@ -18,3 +18,21 @@ func TestInspectConfig(t *testing.T) {
         t.Fatalf("invalid config not detected: %+v", got)
     }
 }
+
+
+func TestVersionedReview(t *testing.T) {
+    target, _ := url.Parse("http://localhost:9000")
+    config := Config{Upstream:target, APIKeys:[]string{"short"}, RequestsPerSecond:1, Burst:1}
+    policy := ReviewPolicy{SchemaVersion:1, Revision:2, RequireHTTPS:true, MinKeyLength:32}
+    report, err := ReviewConfig(config, policy)
+    if err != nil || report.Passed || len(report.Findings)!=2 {t.Fatal(report,err)}
+    policy.RequireHTTPS=false
+    policy.MinKeyLength=5
+    report,err=ReviewConfig(config,policy)
+    if err!=nil||!report.Passed {t.Fatal(report,err)}
+    config.APIKeys=nil
+    report,err=ReviewConfig(config,policy)
+    if err!=nil||report.Passed||report.Findings[0].Code!="invalid_config" {t.Fatal(report,err)}
+    policy.Revision=0
+    if _,err:=ReviewConfig(config,policy);err==nil {t.Fatal("bad revision accepted")}
+}

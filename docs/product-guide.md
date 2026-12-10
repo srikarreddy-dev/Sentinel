@@ -44,3 +44,7 @@ No LICENSE file is currently present and the README does not declare reuse right
 ## Offline configuration CLI preview
 
 With the existing SENTINEL_UPSTREAM(S), SENTINEL_API_KEYS, SENTINEL_RPS and SENTINEL_BURST environment variables set, run `go run ./cmd/sentinel --check-config`. The CLI emits JSON with stable finding codes and passed status, without starting a listener or contacting upstreams. The built binary exits 0 on no findings, 3 on policy findings, 2 on invalid validated configuration or arguments; environment parsing errors exit 1. Go run may wrap a nonzero program exit. A pass is not a security approval.
+
+## Versioned review policy (local collaboration preview)
+
+Use `gateway.ReviewConfig(config, gateway.ReviewPolicy{SchemaVersion:1, Revision:2, RequireHTTPS:true, MinKeyLength:32})`. It returns a local typed policy with redacted findings; invalid base configuration cannot pass. HTTPS/key length choices are advisory and do not alter gateway runtime behavior. A relaxed profile is not a security recommendation. No upstream requests, secret export, or hosted policy distribution.
