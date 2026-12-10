@@ -1,6 +1,11 @@
 package gateway
 
-import "errors"
+import (
+    "crypto/sha256"
+    "encoding/hex"
+    "encoding/json"
+    "errors"
+)
 
 // PolicyFinding contains a stable code, never a secret or upstream URL.
 type PolicyFinding struct {
@@ -83,4 +88,14 @@ func ReviewConfig(config Config, policy ReviewPolicy) (PolicyReview, error) {
     }
     result.Passed = len(result.Findings) == 0
     return result, nil
+}
+
+// ConfigEvidence fingerprints the redacted review using Go JSON struct encoding.
+func ConfigEvidence(config Config, policy ReviewPolicy) (PolicyReview, string, error) {
+    review, err := ReviewConfig(config, policy)
+    if err != nil { return PolicyReview{}, "", err }
+    raw, err := json.Marshal(review)
+    if err != nil { return PolicyReview{}, "", err }
+    digest := sha256.Sum256(raw)
+    return review, hex.EncodeToString(digest[:]), nil
 }

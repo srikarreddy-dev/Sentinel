@@ -48,3 +48,7 @@ With the existing SENTINEL_UPSTREAM(S), SENTINEL_API_KEYS, SENTINEL_RPS and SENT
 ## Versioned review policy (local collaboration preview)
 
 Use `gateway.ReviewConfig(config, gateway.ReviewPolicy{SchemaVersion:1, Revision:2, RequireHTTPS:true, MinKeyLength:32})`. It returns a local typed policy with redacted findings; invalid base configuration cannot pass. HTTPS/key length choices are advisory and do not alter gateway runtime behavior. A relaxed profile is not a security recommendation. No upstream requests, secret export, or hosted policy distribution.
+
+## Audit evidence preview
+
+`ConfigEvidence(config, policy)` hashes the redacted review (policy, finding codes and pass result), not secret keys or endpoint addresses. Configurations with equivalent findings can share a digest. It is not a configuration fingerprint or security approval. Retain the digest independently; no signatures or durable audit store.
