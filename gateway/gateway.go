@@ -4,6 +4,8 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+ "io"
+ "math"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -21,6 +23,8 @@ type Config struct {
 	RequestsPerSecond float64
 	Burst int
 	MaxClients int
+ AccessLog io.Writer
+ MaxBodyBytes int64
 }
 
 type Gateway struct {
@@ -33,6 +37,8 @@ type Gateway struct {
 	limitMu sync.Mutex
 	limiters map[string]*tokenBucket
 	requests atomic.Uint64
+ observation observer
+ maxBody int64
 }
 
 type tokenBucket struct {
@@ -70,12 +76,14 @@ func New(config Config) (*Gateway, error) {
 	}
 	if len(config.APIKeys) == 0 { return nil, errors.New("at least one API key must be configured") }
 	keys := append([]string(nil), config.APIKeys...)
+ seen:=map[string]bool{}
 	for _, key := range keys {
-		if strings.TrimSpace(key) == "" { return nil, errors.New("API keys cannot be blank") }
+		if strings.TrimSpace(key) == "" || seen[key] { return nil, errors.New("API keys must be unique and nonblank") };seen[key]=true
 	}
-	if config.RequestsPerSecond <= 0 || config.Burst < 1 { return nil, errors.New("rate and burst must be positive") }
+	if math.IsNaN(config.RequestsPerSecond)||math.IsInf(config.RequestsPerSecond,0)||config.RequestsPerSecond <= 0 || config.Burst < 1 { return nil, errors.New("rate and burst must be positive") }
 	if config.MaxClients < 1 { config.MaxClients = 1024 }
-	proxies:=make([]*httputil.ReverseProxy,0,len(targets))
+	if config.MaxBodyBytes<0||config.MaxBodyBytes>64*1024*1024{return nil,errors.New("invalid body limit")};if config.MaxBodyBytes==0{config.MaxBodyBytes=1024*1024}
+ proxies:=make([]*httputil.ReverseProxy,0,len(targets))
 	for _, target:=range targets {
 		copied:=*target
 		proxy:=httputil.NewSingleHostReverseProxy(&copied)
@@ -85,11 +93,15 @@ func New(config Config) (*Gateway, error) {
 		proxy.Director=func(r *http.Request){
 			originalDirector(r)
 			r.Header.Del("X-API-Key")
+ r.Header.Del("X-Forwarded-For")
+ r.Header.Del("X-Forwarded-Host")
+ r.Header.Del("X-Forwarded-Proto")
+ r.Header.Del("Forwarded")
 		}
 		proxies=append(proxies,proxy)
 	}
 	return &Gateway{
-		proxies: proxies, apiKeys: keys, rate: config.RequestsPerSecond, burst: config.Burst,
+		proxies: proxies, apiKeys: keys, observation:observer{writer:config.AccessLog},maxBody:config.MaxBodyBytes, rate: config.RequestsPerSecond, burst: config.Burst,
 		maxClients: config.MaxClients, limiters: make(map[string]*tokenBucket),
 	}, nil
 }
@@ -118,7 +130,9 @@ func (g *Gateway) allowClient(keyID string) bool {
 	return limiter.allow()
 }
 
-func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (g *Gateway) Metrics() Metrics{return g.observation.snapshot()}
+func (g *Gateway) ServeHTTP(w http.ResponseWriter,r *http.Request){g.observation.wrap(w,r,g.serve)}
+func (g *Gateway) serve(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/healthz" && r.Method == http.MethodGet {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{"status":"ok"})
@@ -129,7 +143,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if !g.allowClient(keyID) {
+	if r.ContentLength>g.maxBody{http.Error(w,"request too large",http.StatusRequestEntityTooLarge);return}
+ if r.Body!=nil{r.Body=http.MaxBytesReader(w,r.Body,g.maxBody)}
+ if !g.allowClient(keyID) {
 		w.Header().Set("Retry-After", "1")
 		http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
 		return
