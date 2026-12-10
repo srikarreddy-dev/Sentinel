@@ -1,5 +1,7 @@
 # Sentinel
 
+[Product guide and edition roadmap](docs/product-guide.md) — usage, limits and planned commercial tiers.
+
 **An educational HTTP API gateway in Go.**  
 **Version:** 1.0.0-rc.1 · **Status:** Release candidate; not production-certified ingress infrastructure.
 
