@@ -69,6 +69,8 @@ func New(config Config) (*Gateway, error) {
 	if config.RequestsPerSecond <= 0 || config.Burst < 1 { return nil, errors.New("rate and burst must be positive") }
 	if config.MaxClients < 1 { config.MaxClients = 1024 }
 	proxy := httputil.NewSingleHostReverseProxy(config.Upstream)
+	breaker, _ := NewBreaker(http.DefaultTransport, 3, 10*time.Second)
+	proxy.Transport = breaker
 	originalDirector := proxy.Director
 	proxy.Director = func(r *http.Request) {
 		originalDirector(r)

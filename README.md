@@ -1,5 +1,9 @@
 # Sentinel
 
+## v0.3.0 milestone
+
+Circuit breaker trips after consecutive upstream transport errors or HTTP 5xx, then permits one half-open probe after cooldown. A single local breaker per upstream, not a distributed availability guarantee.
+
 An educational HTTP API gateway in Go: multi-key authentication, bounded per-credential token buckets, health checks and reverse proxying.
 
 ## Run
