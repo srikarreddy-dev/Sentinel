@@ -1,22 +1,21 @@
 # Sentinel
 
-An educational HTTP API gateway in Go: API-key authentication, a bounded global token bucket, health checks and reverse proxying.
+An educational HTTP API gateway in Go: multi-key authentication, bounded per-credential token buckets, health checks and reverse proxying.
 
 ## Run
 
     export SENTINEL_UPSTREAM=http://localhost:9000
-    export SENTINEL_API_KEY=replace-with-a-long-random-secret
+    export SENTINEL_API_KEYS=replace-this,with-two-long-random-keys
     go run ./cmd/sentinel
 
-Send X-API-Key to access proxied routes. GET /healthz is unauthenticated. Configure SENTINEL_RPS and SENTINEL_BURST to change the global rate budget.
+Send X-API-Key to access proxied routes. GET /healthz is unauthenticated. The per-key rate budget is configured in code; the in-memory limiter registry has a hard maximum.
 
-## v0.1.0 scope
+## v0.2.0
 
-- Validates an absolute HTTP(S) upstream.
-- Constant-time comparison for the configured single API key.
-- Bounded global token bucket; rejected requests receive 429 and Retry-After.
-- Strips X-API-Key before forwarding.
-- Read-header and idle timeouts on the server.
-- Race-detector tests and Go vet.
+- Multiple configured API credentials with constant-time comparison.
+- Independent token bucket per credential.
+- Bounded limiter registry; excess new identities fail closed.
+- X-API-Key is removed before forwarding.
+- Go race tests and vet.
 
-This is a learning gateway, not an internet-ready security boundary. The limiter is global and in-memory, API key rotation/multiple identities are absent, health checks do not verify upstream health, forwarded proxy headers are not trusted for identity, and there is no TLS termination, distributed quota, circuit breaker or audit persistence. Put it behind a properly configured TLS ingress and do not expose the sample key.
+The limiter is in-memory and per credential, not per end-user or distributed. The CLI currently accepts one SENTINEL_API_KEY in v0.1; update the launcher to supply APIKeys for multi-key operation. There is no key rotation endpoint, TLS termination, circuit breaker, distributed quota, audit persistence or production security certification.
