@@ -1,5 +1,9 @@
 # Sentinel
 
+## v0.4.0 milestone
+
+Config.Upstreams accepts a static pool of HTTP(S) targets, each with an independent circuit breaker. Authenticated requests round-robin without retrying writes or bypassing open circuits. Existing CLI remains single-upstream.
+
 ## v0.3.0 milestone
 
 Circuit breaker trips after consecutive upstream transport errors or HTTP 5xx, then permits one half-open probe after cooldown. A single local breaker per upstream, not a distributed availability guarantee.

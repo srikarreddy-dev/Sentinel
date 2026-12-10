@@ -16,6 +16,7 @@ import (
 
 type Config struct {
 	Upstream *url.URL
+	Upstreams []*url.URL
 	APIKeys []string
 	RequestsPerSecond float64
 	Burst int
@@ -23,7 +24,8 @@ type Config struct {
 }
 
 type Gateway struct {
-	proxy *httputil.ReverseProxy
+	proxies []*httputil.ReverseProxy
+	next atomic.Uint64
 	apiKeys []string
 	rate float64
 	burst int
@@ -58,8 +60,13 @@ func (b *tokenBucket) allow() bool {
 }
 
 func New(config Config) (*Gateway, error) {
-	if config.Upstream == nil || (config.Upstream.Scheme != "http" && config.Upstream.Scheme != "https") || config.Upstream.Host == "" {
-		return nil, errors.New("upstream must be an absolute HTTP(S) URL")
+	targets := config.Upstreams
+	if len(targets)==0 { targets=[]*url.URL{config.Upstream} }
+	if len(targets)>64 { return nil, errors.New("too many upstreams") }
+	for _, target:=range targets {
+		if target==nil || (target.Scheme!="http" && target.Scheme!="https") || target.Host=="" || target.User!=nil || target.Fragment!="" {
+			return nil, errors.New("invalid upstream URL")
+		}
 	}
 	if len(config.APIKeys) == 0 { return nil, errors.New("at least one API key must be configured") }
 	keys := append([]string(nil), config.APIKeys...)
@@ -68,16 +75,21 @@ func New(config Config) (*Gateway, error) {
 	}
 	if config.RequestsPerSecond <= 0 || config.Burst < 1 { return nil, errors.New("rate and burst must be positive") }
 	if config.MaxClients < 1 { config.MaxClients = 1024 }
-	proxy := httputil.NewSingleHostReverseProxy(config.Upstream)
-	breaker, _ := NewBreaker(http.DefaultTransport, 3, 10*time.Second)
-	proxy.Transport = breaker
-	originalDirector := proxy.Director
-	proxy.Director = func(r *http.Request) {
-		originalDirector(r)
-		r.Header.Del("X-API-Key")
+	proxies:=make([]*httputil.ReverseProxy,0,len(targets))
+	for _, target:=range targets {
+		copied:=*target
+		proxy:=httputil.NewSingleHostReverseProxy(&copied)
+		breaker,_:=NewBreaker(http.DefaultTransport,3,10*time.Second)
+		proxy.Transport=breaker
+		originalDirector:=proxy.Director
+		proxy.Director=func(r *http.Request){
+			originalDirector(r)
+			r.Header.Del("X-API-Key")
+		}
+		proxies=append(proxies,proxy)
 	}
 	return &Gateway{
-		proxy: proxy, apiKeys: keys, rate: config.RequestsPerSecond, burst: config.Burst,
+		proxies: proxies, apiKeys: keys, rate: config.RequestsPerSecond, burst: config.Burst,
 		maxClients: config.MaxClients, limiters: make(map[string]*tokenBucket),
 	}, nil
 }
@@ -123,5 +135,5 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Header.Set("X-Gateway-Request-ID", strconv.FormatUint(g.requests.Add(1), 10))
-	g.proxy.ServeHTTP(w, r)
+	g.proxies[(g.next.Add(1)-1)%uint64(len(g.proxies))].ServeHTTP(w,r)
 }
