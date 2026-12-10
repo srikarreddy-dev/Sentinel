@@ -20,7 +20,7 @@ Use `gateway.InspectConfig(config)` with the same Config used by gateway.New. Fi
 | Edition | Scope | Release requirement |
 |---|---|---|
 | Community | Existing documented core | Publicly viewable; reuse rights not established |
-| Pro | Offline gateway configuration inspection; Versioned configuration baselines and stricter diagnostic reports | Preview implemented; remaining features require documented API, positive and negative tests, clean-install verification and versioned outputs |
+| Pro | Offline gateway configuration inspection and CLI; versioned configuration baselines and stricter reports | Preview implemented; remaining features require documented API, positive and negative tests, clean-install verification and versioned outputs |
 | Team | Scoped operator access, shared configuration review and change approvals | Planned; demonstrate scope isolation, authorized collaboration, configuration history and conflict handling |
 | Enterprise | Authenticated transport, key rotation, durable audit, independent security testing and deployment controls | Planned; threat model, least privilege, recovery/retention tests, independent review and support terms |
 | Commercial/OEM | Support, integration and separately negotiated add-ons | Not offered; ownership, dependency and written agreement review required |
@@ -40,3 +40,7 @@ No LICENSE file is currently present and the README does not declare reuse right
 - [ ] Complete Team and Enterprise isolation, governance and audit controls.
 - [ ] Publish versioned artifacts, user/administrator guides and upgrade/rollback notes.
 - [ ] Independently review release and document support/security contact arrangements.
+
+## Offline configuration CLI preview
+
+With the existing SENTINEL_UPSTREAM(S), SENTINEL_API_KEYS, SENTINEL_RPS and SENTINEL_BURST environment variables set, run `go run ./cmd/sentinel --check-config`. The CLI emits JSON with stable finding codes and passed status, without starting a listener or contacting upstreams. The built binary exits 0 on no findings, 3 on policy findings, 2 on invalid validated configuration or arguments; environment parsing errors exit 1. Go run may wrap a nonzero program exit. A pass is not a security approval.
