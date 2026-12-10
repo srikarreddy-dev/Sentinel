@@ -1,33 +1,47 @@
 # Sentinel
 
-## v0.9.0 development preview
+**An educational HTTP API gateway in Go.**  
+**Version:** 1.0.0-rc.1 · **Status:** Release candidate; not production-certified ingress infrastructure.
 
-Static upstream pools via SENTINEL_UPSTREAMS, request metrics, payload-free JSON access logs, safer config validation and loopback-only launcher. See [milestones and limits](docs/v0.9.md). AI-assisted educational implementation.
+Sentinel combines API-key authentication, per-key token buckets, circuit breakers, static upstream pools, request metrics and privacy-conscious access logs.
 
-## v0.4.0 milestone
+## Capabilities
 
-Config.Upstreams accepts a static pool of HTTP(S) targets, each with an independent circuit breaker. Authenticated requests round-robin without retrying writes or bypassing open circuits. Existing CLI remains single-upstream.
+- Multiple API keys with constant-time value comparison.
+- Bounded per-credential token buckets and limiter registry.
+- Static HTTP(S) upstream pool with round-robin routing and independent circuit breakers.
+- Payload-free JSON access logs and process-local request metrics.
+- Configurable request-body cap; oversized known-length and chunked bodies are rejected before proxying.
+- Loopback-only CLI binding and explicit server timeouts.
 
-## v0.3.0 milestone
+## Quick start
 
-Circuit breaker trips after consecutive upstream transport errors or HTTP 5xx, then permits one half-open probe after cooldown. A single local breaker per upstream, not a distributed availability guarantee.
+Requires Go 1.22+.
 
-An educational HTTP API gateway in Go: multi-key authentication, bounded per-credential token buckets, health checks and reverse proxying.
+\`\`\`bash
+export SENTINEL_UPSTREAM=http://127.0.0.1:9000
+export SENTINEL_API_KEYS=replace-with-a-long-random-key
+export SENTINEL_RPS=20
+export SENTINEL_BURST=40
+go run ./cmd/sentinel
+\`\`\`
 
-## Run
+For a static upstream pool, set SENTINEL_UPSTREAMS to a comma-separated list of HTTP(S) URLs instead of SENTINEL_UPSTREAM. Send X-API-Key to proxied routes. GET /healthz is unauthenticated.
 
-    export SENTINEL_UPSTREAM=http://localhost:9000
-    export SENTINEL_API_KEYS=replace-this,with-two-long-random-keys
-    go run ./cmd/sentinel
+## Verification
 
-Send X-API-Key to access proxied routes. GET /healthz is unauthenticated. The per-key rate budget is configured in code; the in-memory limiter registry has a hard maximum.
+\`\`\`bash
+go test -race -cover ./...
+go vet ./...
+go test -run '^$' -bench BenchmarkHealthMetrics -benchtime=1000x ./gateway
+\`\`\`
 
-## v0.2.0
+## Security boundaries
 
-- Multiple configured API credentials with constant-time comparison.
-- Independent token bucket per credential.
-- Bounded limiter registry; excess new identities fail closed.
-- X-API-Key is removed before forwarding.
-- Go race tests and vet.
+The CLI binds to 127.0.0.1 by default. Metrics are process-local; access logs omit paths, headers, bodies, credentials and remote addresses. Request bodies are buffered up to the configured limit. Streaming and WebSocket proxying are not supported by the current response wrapper. The upstream pool is static; there is no health-based failover, retry policy, distributed quota, TLS termination, key-rotation API or production security certification. Do not expose this educational service directly to the public internet.
 
-The limiter is in-memory and per credential, not per end-user or distributed. The CLI currently accepts one SENTINEL_API_KEY in v0.1; update the launcher to supply APIKeys for multi-key operation. There is no key rotation endpoint, TLS termination, circuit breaker, distributed quota, audit persistence or production security certification.
+See [v0.9 implementation notes](docs/v0.9.md) and the [v1.0 release gate](docs/v1.0-release-checklist.md).
+
+## License status
+
+No LICENSE file or SPDX license is currently declared. Do not assume reuse or redistribution rights until the maintainer chooses and records a license.
