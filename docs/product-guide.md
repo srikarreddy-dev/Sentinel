@@ -1,0 +1,42 @@
+# Sentinel — product guide and edition specification
+
+**Public engineering preview; no paid edition is available.** Product focus: Offline API gateway policy review. Existing core and merged preview are implemented; other tier descriptions are proposed requirements. Public visibility does not grant a license.
+
+## Setup and first workflow
+
+Go 1.22+. Run `go test -race -cover ./...` and `go vet ./...`; follow the README loopback demo.
+
+Use `gateway.InspectConfig(config)` with the same Config used by gateway.New. Findings contain stable codes, not secrets or upstream addresses. An invalid configuration produces invalid_config; other checks cover plaintext upstreams, short keys and client capacity below the key count. Empty findings do not establish production safety.
+
+## Verification and troubleshooting
+
+- Run README verification commands on the checked-out revision, where permitted.
+- [Post-merge CI evidence](https://github.com/srikarreddy-dev/Sentinel/actions/runs/48640321676) is historical, not a warranty.
+- Use synthetic inputs. Report revision, environment, configuration and sanitized errors; never submit secrets.
+- Do not infer safety or correctness from a missing finding or failed report.
+
+## Edition specification
+
+| Edition | Scope | Release requirement |
+|---|---|---|
+| Community | Existing documented core | Publicly viewable; reuse rights not established |
+| Pro | Offline gateway configuration inspection; Versioned configuration baselines and stricter diagnostic reports | Preview implemented; remaining features require documented API, positive and negative tests, clean-install verification and versioned outputs |
+| Team | Scoped operator access, shared configuration review and change approvals | Planned; demonstrate scope isolation, authorized collaboration, configuration history and conflict handling |
+| Enterprise | Authenticated transport, key rotation, durable audit, independent security testing and deployment controls | Planned; threat model, least privilege, recovery/retention tests, independent review and support terms |
+| Commercial/OEM | Support, integration and separately negotiated add-ons | Not offered; ownership, dependency and written agreement review required |
+
+## Security and operational boundaries
+
+Loopback-only educational proxy; no TLS termination, distributed quotas, streaming or production certification. No service-level agreement, hosted service or compliance certification is promised.
+
+## Licensing and distribution
+
+No LICENSE file is currently present and the README does not declare reuse rights. Public visibility is not permission to copy, redistribute or commercialize the source. Before distributing any edition, the maintainer must verify ownership, dependency obligations and any contributor rights and choose and publish appropriate terms. The planned model is a permissively licensed core where authorized, paid support or services and separately developed add-ons under reviewed terms. This guide grants no additional rights, and sets no pricing or entitlement system.
+
+## Release checklist
+
+- [ ] Resolve and publish approved license and notices before distribution.
+- [ ] Complete remaining Pro functionality with end-to-end tests.
+- [ ] Complete Team and Enterprise isolation, governance and audit controls.
+- [ ] Publish versioned artifacts, user/administrator guides and upgrade/rollback notes.
+- [ ] Independently review release and document support/security contact arrangements.
