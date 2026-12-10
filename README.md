@@ -1,5 +1,9 @@
 # Sentinel
 
+## v0.9.0 development preview
+
+Static upstream pools via SENTINEL_UPSTREAMS, request metrics, payload-free JSON access logs, safer config validation and loopback-only launcher. See [milestones and limits](docs/v0.9.md). AI-assisted educational implementation.
+
 ## v0.4.0 milestone
 
 Config.Upstreams accepts a static pool of HTTP(S) targets, each with an independent circuit breaker. Authenticated requests round-robin without retrying writes or bypassing open circuits. Existing CLI remains single-upstream.
