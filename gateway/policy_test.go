@@ -36,3 +36,17 @@ func TestVersionedReview(t *testing.T) {
     policy.Revision=0
     if _,err:=ReviewConfig(config,policy);err==nil {t.Fatal("bad revision accepted")}
 }
+
+func TestConfigEvidence(t *testing.T) {
+    target,_:=url.Parse("http://localhost:9000")
+    config:=Config{Upstream:target,APIKeys:[]string{"secret"},RequestsPerSecond:1,Burst:1}
+    policy:=ReviewPolicy{SchemaVersion:1,Revision:2,RequireHTTPS:true,MinKeyLength:32}
+    review,digest,err:=ConfigEvidence(config,policy)
+    if err!=nil||review.Passed||len(digest)!=64 {t.Fatal(review,digest,err)}
+    config.APIKeys=[]string{"another"}
+    _,same,err:=ConfigEvidence(config,policy)
+    if err!=nil||same!=digest {t.Fatal(same,err)}
+    policy.Revision=3
+    _,changed,err:=ConfigEvidence(config,policy)
+    if err!=nil||changed==digest {t.Fatal(changed,err)}
+}
